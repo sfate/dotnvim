@@ -1,5 +1,4 @@
--- LSP and linting configuration for Neovim
--- ALE is loaded for Go and Ruby, but you can use built-in LSP for more features
+-- LSP configuration for Neovim
 
 -- Setup LSP servers
 -- go
