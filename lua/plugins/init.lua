@@ -27,7 +27,7 @@ require('lazy').setup({
     },
   },
   -- Treesitter for better syntax highlighting
-  { 'nvim-treesitter/nvim-treesitter', build = ':TSUpdate', lazy = false },
+  { 'nvim-treesitter/nvim-treesitter', branch = 'master', build = ':TSUpdate', lazy = false },
   -- Language packs and syntax
   { 'tpope/vim-commentary', name = 'commentary' },
   { "allaman/tf.nvim", opts = {}, ft = "terraform" },
