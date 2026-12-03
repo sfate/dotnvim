@@ -1,0 +1,57 @@
+name: Check config
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      XDG_CONFIG_HOME: ${{ github.workspace }}/.ci/config
+      XDG_DATA_HOME: ${{ github.workspace }}/.ci/data
+      XDG_STATE_HOME: ${{ github.workspace }}/.ci/state
+      XDG_CACHE_HOME: ${{ github.workspace }}/.ci/cache
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: v0.11.2
+
+      - name: Lua syntax check
+        working-directory: repo
+        run: git ls-files -z '*.lua' | xargs -0 nvim -l .github/scripts/check-syntax.lua
+
+      - name: Link config
+        run: |
+          mkdir -p "$XDG_CONFIG_HOME"
+          ln -s "$GITHUB_WORKSPACE/repo" "$XDG_CONFIG_HOME/nvim"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.ci/data/nvim
+          key: nvim-data-v0.11.2-${{ hashFiles('repo/lazy-lock.json') }}
+
+      - name: Install plugins from lazy-lock.json
+        run: |
+          # Lazy! restore does not move lazy.nvim itself, so check out its locked commit first.
+          LAZY="$XDG_DATA_HOME/nvim/lazy/lazy.nvim"
+          [ -d "$LAZY" ] || git clone --quiet --filter=blob:none https://github.com/folke/lazy.nvim.git "$LAZY"
+          git -C "$LAZY" fetch --quiet origin
+          git -C "$LAZY" checkout --quiet "$(jq -r '."lazy.nvim".commit' repo/lazy-lock.json)"
+          nvim --headless '+Lazy! restore' '+TSUpdateSync' +qa 2>&1 | tee install.log
+          # Lockfile must not change; a diff means lazy-lock.json is stale.
+          git -C repo diff --exit-code lazy-lock.json
+
+      - name: Startup check
+        run: |
+          nvim --headless -c "luafile $GITHUB_WORKSPACE/repo/.github/scripts/check-startup.lua" 2>&1 | tee startup.log
+          if grep -E '^E[0-9]+:|Error detected|stack traceback' startup.log; then
+            echo "::error::Errors found in startup output"
+            exit 1
+          fi
