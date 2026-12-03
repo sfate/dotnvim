@@ -40,4 +40,8 @@ fzf.setup({
       ["alt-f"]  = fzf.actions.toggle_follow,
     },
   },
+  grep = {
+    -- Include dot-folders such as .github; rg skips them by default.
+    rg_opts = '--hidden -g "!.git" --column --line-number --no-heading --color=always --smart-case --max-columns=4096 -e',
+  },
 })
